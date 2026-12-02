@@ -34,19 +34,3 @@ licencas/. Nenhuma dessas bibliotecas ou fontes foi modificada.
 
 pypdf 7.0.0, pytest e PyInstaller são ferramentas de desenvolvimento/verificação;
 pypdf e pytest não são necessários para executar o programa distribuído.
-
-Conexão local no Windows: cryptography 46.0.3 (Apache-2.0/BSD), qrcode 8.2
-(BSD), CFFI e pycparser. Avisos e licenças são copiados para licencas/ pelo build.
-
-- cryptography: https://github.com/pyca/cryptography
-- qrcode: https://github.com/lincolnloop/python-qrcode
-- CFFI: https://foss.heptapod.net/pypy/cffi
-
-O Android utiliza as APIs Android e AndroidX Core (Apache-2.0), ZXing Core
-e ZXing Android Embedded 4.3.0 (Apache-2.0), para leitura local do QR Code.
-Não utiliza Google Login, Firebase, Google Drive, SDK de telemetria ou CDN.
-Os ícones vetoriais e a interface local são recursos do próprio projeto.
-
-- AndroidX: https://android.googlesource.com/platform/frameworks/support/
-- ZXing: https://github.com/zxing/zxing
-- ZXing Android Embedded: https://github.com/journeyapps/zxing-android-embedded

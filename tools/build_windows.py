@@ -41,6 +41,8 @@ def main():
         '--collect-data','reportlab',
         '--exclude-module', 'PySide6.QtQml', '--exclude-module', 'PySide6.QtQuick',
         '--exclude-module', 'PySide6.QtWebEngineCore', '--exclude-module', 'PySide6.QtWebEngineWidgets',
+        '--exclude-module', 'cryptography', '--exclude-module', 'qrcode',
+        '--exclude-module', 'cffi', '--exclude-module', 'pycparser',
         '--exclude-module', 'pytest', '--specpath', 'build', 'main.py',
     ], check=True, env=build_env)
     destination = ROOT / 'dist' / __version__ / 'Horizonte'
@@ -48,7 +50,7 @@ def main():
     licenses.mkdir(exist_ok=True)
     for source in (ROOT / 'packaging' / 'licenses').glob('*.txt'):
         shutil.copy2(source, licenses / source.name)
-    for package in ('PySide6', 'PySide6_Essentials', 'shiboken6','reportlab','pillow','charset-normalizer','cryptography','qrcode','cffi','pycparser'):
+    for package in ('PySide6', 'PySide6_Essentials', 'shiboken6','reportlab','pillow','charset-normalizer',):
         distribution = metadata.distribution(package)
         for file in distribution.files or []:
             if 'licenses' in file.parts:

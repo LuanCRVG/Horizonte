@@ -5,7 +5,10 @@ Não há servidor financeiro na nuvem; GitHub armazena fontes e instaladores pú
 
 ## Pasta pública e dados privados
 
-A primeira publicação usa uma cópia revisada. Não publique a pasta do projeto
+A partir da 1.11.1, esta edição pública é mantida independentemente, sem Radar
+e sem conexão com celular. Não sobrescreva esta árvore com o projeto pessoal.
+Execute `python tools/prepare_public.py` para auditar e atualizar o manifesto.
+A primeira publicação usou uma cópia revisada. Não publique a pasta do projeto
 pessoal inteira. A exportação inclui somente fontes Windows, testes fictícios,
 documentação selecionada e licenças. Ela recusa chaves, bancos, fotos, importações,
 links pessoais de chats, e-mails não aprovados e caminhos pessoais absolutos.

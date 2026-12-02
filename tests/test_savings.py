@@ -5,8 +5,6 @@ from horizonte.db import Database, MIGRATIONS, APP_ID,SCHEMA_VERSION
 from horizonte.services.savings import SavingsService, progress
 from horizonte.services.backup import BackupService, validate_backup
 from horizonte.services.reset import ResetService
-from test_local_sync import sync, send
-from test_mobile_management import command
 
 
 def test_records_actual_total_and_freezes_reference_without_money_movements(db):
@@ -70,19 +68,3 @@ def test_backup_and_reset_include_habit_history(db):
     safety=ResetService(db,backup).reset()
     assert not SavingsService(db).all()
     with sqlite3.connect(safety) as con:assert con.execute('SELECT saved_cents FROM savings_records').fetchone()[0]==3000
-
-
-def test_sync_idempotence_conflict_and_delete(sync):
-    op=command('savings_records',reference_month='2024-01-01',half=1,available_cents=288700,reserve_bps=6000,saved_cents=100000)
-    response=send(sync,op);assert response['results'][0]['status']=='applied'
-    record=response['snapshot']['savings_records'][0]
-    assert record['planned_cents']==173220 and record['_version']
-    assert send(sync,op)['results']==response['results']
-    stale=command('savings_records',target=record['id'],saved_cents=0);stale['base_version']=record['_version']
-    service=SavingsService(sync[0].db)
-    service.save(None,None,None,None,173220,ident=record['id'],expected_revision=record['revision'])
-    assert send(sync,stale)['results'][0]['status']=='conflict'
-    latest=sync[0].snapshot()['savings_records'][0]
-    delete=command('savings_records','delete',target=record['id']);delete['base_version']=latest['_version']
-    assert send(sync,delete)['results'][0]['status']=='applied'
-    assert not service.all()

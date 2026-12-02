@@ -4,7 +4,7 @@ from decimal import Decimal
 import pytest
 from horizonte.db import Database,APP_ID,MIGRATIONS,SCHEMA_VERSION
 from horizonte.investments import SCALE,CLASSES,units,decimal_units,valuation,split_cents,toward_targets,purchase_estimate
-from horizonte.services.investments import InvestmentService,read_import
+from horizonte.services.investments import InvestmentService
 from horizonte.services.backup import BackupService,validate_backup
 from horizonte.services.reset import ResetService
 from horizonte.services.investment_quotes import fetch_quotes,SOURCE,MAX_RESPONSE
@@ -83,16 +83,6 @@ def test_percent_validation_revision_and_quote_conflict(db):
     assert not changed and skipped==['ALFA3'] and s.get(ident)['price_units']==units('10')
 
 
-def test_import_is_reviewable_nonduplicating_and_atomic(db):
-    data={'format':'horizonte.investments.v1','source':'Teste','positions':[{'symbol':'BETA11','name':'Teste','asset_class':'fiis','quantity':'3','average_price':'8.5083'},{'symbol':'CDB-TESTE','name':'CDB','asset_class':'renda_fixa','balance':'10.00','selected':False}]}
-    preview=read_import(json.dumps(data).encode());assert preview['rows'][1]['selected'] is False
-    s=InvestmentService(db);record=preview['rows'][0]['values']
-    assert s.import_positions([record],source='Teste')==(1,0,0)
-    assert s.import_positions([record],source='Teste')==(0,0,1)
-    assert s.get(s.all()[0]['id'])['quantity_units']==3*SCALE
-    with pytest.raises(ValueError):s.import_positions([record,record])
-    data['source_url']='file:///C:/Windows/cmd.exe'
-    with pytest.raises(ValueError):read_import(json.dumps(data).encode())
 
 
 def test_v8_migration_backup_reset_and_restore_preserve_investments(tmp_path):

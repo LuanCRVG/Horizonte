@@ -104,9 +104,6 @@ class MainWindow(QMainWindow):
         self.next_month.setFixedWidth(29);self.next_month.setToolTip('Próximo mês');selector.addWidget(self.next_month)
         header.addWidget(self.month_selector)
         self.period_controls=(self.month_selector,self.previous_month,self.month,self.year,self.next_month)
-        self.sync_button=button('Sincronizar',self.open_local_sync);self.sync_button.setIcon(icon('sync'))
-        self.sync_button.setToolTip('Sincronizar com seu celular');self.sync_button.setAccessibleName('Sincronizar com seu celular')
-        header.addWidget(self.sync_button)
         self.theme_toggle=button('',self.toggle_theme)
         self.theme_toggle.setObjectName('themeToggle')
         self.theme_toggle.setFixedWidth(38)
@@ -164,9 +161,6 @@ class MainWindow(QMainWindow):
         self.refresh()
         self.navigate(0)
 
-    def open_local_sync(self):
-        from horizonte.ui.local_sync import LocalSyncDialog
-        LocalSyncDialog(self).exec()
 
     def update_theme_control(self):
         target='claro' if self.theme_mode=='dark' else 'escuro'
@@ -181,7 +175,6 @@ class MainWindow(QMainWindow):
         apply_theme(QApplication.instance(),mode)
         self.update_theme_control()
         self.update_navigation_icons()
-        self.sync_button.setIcon(icon('sync'))
         if hasattr(self,'pages'):self.pages[7].sync_theme()
         self.update_privacy_control()
 
@@ -219,8 +212,6 @@ class MainWindow(QMainWindow):
             self.sidebar.setFixedWidth(218 if self.width()<1120 else 228)
         if hasattr(self,'tagline'):
             self.tagline.setVisible(self.width()>=1320)
-        if hasattr(self,'sync_button'):
-            self.sync_button.setText('Sincronizar' if self.width()>=1200 else '')
 
     def move_month(self, delta):
         index = self.year.value() * 12 + self.month.currentIndex() + delta

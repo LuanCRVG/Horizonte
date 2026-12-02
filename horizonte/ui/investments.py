@@ -1,13 +1,13 @@
 """Carteira, preços públicos e simulação local de aportes por metas."""
-import csv,json,queue,re,sqlite3,threading
+import csv,queue,re,sqlite3,threading
 from datetime import date,datetime
 from decimal import Decimal
 from pathlib import Path
-from PySide6.QtCore import Qt,QTimer,QUrl,QRectF
-from PySide6.QtGui import QColor,QPainter,QDesktopServices
-from PySide6.QtWidgets import QWidget,QVBoxLayout,QHBoxLayout,QGridLayout,QTabWidget,QLineEdit,QPlainTextEdit,QCheckBox,QSpinBox,QDoubleSpinBox,QFileDialog,QMessageBox,QDialog,QDialogButtonBox,QHeaderView,QMenu
+from PySide6.QtCore import Qt,QTimer,QRectF
+from PySide6.QtGui import QColor,QPainter
+from PySide6.QtWidgets import QWidget,QVBoxLayout,QHBoxLayout,QGridLayout,QTabWidget,QLineEdit,QPlainTextEdit,QCheckBox,QSpinBox,QDoubleSpinBox,QFileDialog,QMessageBox,QMenu
 from horizonte.investments import CLASSES,CLASS_COLORS,SCALE,units,units_number,split_cents
-from horizonte.services.investments import InvestmentService,read_import
+from horizonte.services.investments import InvestmentService
 from horizonte.services.investment_quotes import fetch_quotes
 from horizonte.services.planning import PlanningService
 from horizonte.money import cents,number
@@ -102,23 +102,6 @@ class AllocationChart(QWidget):
                 p.setBrush(QColor(CLASS_COLORS[key]));p.drawRoundedRect(QRectF(0,y+25,self.width()*value/total,5),2,2)
 
 
-class ImportDialog(QDialog):
-    def __init__(self,preview,parent=None):
-        super().__init__(parent);self.preview=preview;self.setWindowTitle('Conferir carteira do Radar');self.resize(850,530)
-        layout=QVBoxLayout(self);note=label(preview['source']+'\n'+preview['note'],'hint');note.setWordWrap(True);layout.addWidget(note)
-        self.table=table(['IMPORTAR','ATIVO','CLASSE','QUANTIDADE','PREÇO MÉDIO','SALDO INFORMADO'])
-        fill_table(self.table,[(i,['',r['values']['symbol'],CLASSES[r['values']['asset_class']],quantity_text(r['values']['quantity_units']),price_text(r['values']['average_units']),brl(r['values']['balance_cents']) if r['values']['balance_cents'] is not None else '—']) for i,r in enumerate(preview['rows'])])
-        for index,row in enumerate(preview['rows']):
-            item=self.table.item(index,0);item.setFlags(item.flags()|Qt.ItemFlag.ItemIsUserCheckable);item.setCheckState(Qt.CheckState.Checked if row['selected'] else Qt.CheckState.Unchecked)
-        layout.addWidget(self.table)
-        self.overwrite=QCheckBox('Atualizar também as posições já cadastradas com os dados deste arquivo');layout.addWidget(self.overwrite)
-        info=label('Confira quantidades e datas. Referências antigas de renda fixa vêm desmarcadas. A importação não altera contas, lançamentos ou baixas.','subtitle');info.setWordWrap(True);layout.addWidget(info)
-        buttons=QDialogButtonBox(QDialogButtonBox.StandardButton.Save|QDialogButtonBox.StandardButton.Cancel)
-        buttons.button(QDialogButtonBox.StandardButton.Save).setText('Importar selecionados');buttons.button(QDialogButtonBox.StandardButton.Cancel).setText('Cancelar')
-        buttons.accepted.connect(self.accept);buttons.rejected.connect(self.reject);layout.addWidget(buttons)
-    def selected(self):return [r['values'] for i,r in enumerate(self.preview['rows']) if self.table.item(i,0).checkState()==Qt.CheckState.Checked]
-
-
 class InvestmentsPage(QWidget):
     def __init__(self,window):
         super().__init__();self.window=window;self.service=InvestmentService(window.service.db);self.snapshot=None;self.loading=False;self.quote_running=False
@@ -131,7 +114,6 @@ class InvestmentsPage(QWidget):
         self.tabs=QTabWidget();self.layout.addWidget(self.tabs)
         carteira=QWidget();body=QVBoxLayout(carteira);body.setContentsMargins(0,8,0,0);body.setSpacing(12);body.setAlignment(Qt.AlignmentFlag.AlignTop);self.tabs.addTab(carteira,'Minha carteira')
         actions=QHBoxLayout();actions.addWidget(button('+ Adicionar ativo',lambda:self.edit_position(False),True));actions.addWidget(button('Editar',lambda:self.edit_position(True)));actions.addWidget(button('Excluir',self.remove_position));actions.addStretch()
-        actions.insertWidget(3,button('Importar…',self.import_radar))
         self.quote_button=button('Atualizar cotações',self.update_quotes,True);actions.addWidget(self.quote_button);body.addLayout(actions)
         self.quote_status=label('Consulta de preços públicos de fechamento da brapi. Seus saldos e quantidades não são enviados.','subtitle');self.quote_status.setWordWrap(True);body.addWidget(self.quote_status)
         self.positions=table(['ATIVO','CLASSE','SETOR','QUANTIDADE','PREÇO MÉDIO','REFERÊNCIA','VALOR','DIFERENÇA','APORTES','ATUALIZAÇÃO'])
@@ -139,10 +121,6 @@ class InvestmentsPage(QWidget):
         from horizonte.ui.portfolio_charts import PortfolioCharts
         self.portfolio_charts=PortfolioCharts(self.service.db);body.addWidget(self.portfolio_charts)
         self.chart=AllocationChart();self.chart.hide()
-        imported,import_body=card('Radar de investimentos')
-        import_note=label('A carteira pode vir de um arquivo preparado a partir do Radar. O Horizonte não lê novas mensagens do ChatGPT automaticamente.','subtitle');import_note.setWordWrap(True);import_body.addWidget(import_note)
-        imports=QHBoxLayout();imports.addWidget(button('Importar carteira do Radar…',self.import_radar));self.radar_button=button('Abrir meu Radar',self.open_radar);imports.addWidget(self.radar_button);imports.addStretch();import_body.addLayout(imports)
-        self.import_status=label('','subtitle');self.import_status.setWordWrap(True);import_body.addWidget(self.import_status);body.addWidget(imported)
         self.create_planning()
         sectors=QWidget();sectors_layout=QVBoxLayout(sectors);sectors_layout.setContentsMargins(0,8,0,0)
         note=label('Os setores são os que você informou em cada ativo. Posições com quantidade zero ficam separadas para acompanhamento.','subtitle');note.setWordWrap(True);sectors_layout.addWidget(note)
@@ -267,11 +245,6 @@ class InvestmentsPage(QWidget):
                 metric.value.setText('—');metric.value.setToolTip('Referências insuficientes para este total.')
         self.metrics[0].heading.setText('PATRIMÔNIO INFORMADO' if data['complete'] else 'PATRIMÔNIO PARCIAL')
         text='Sem cotação/saldo: '+', '.join(data['missing'])+'. Atualize antes de simular.' if data['missing'] else 'Carteira independente do caixa. Confira preços, datas e se todas as suas posições estão cadastradas.'
-        try:excluded=json.loads(self.service.db.get_setting('investments_excluded_symbols','[]'))
-        except ValueError:excluded=[]
-        known={r['symbol'] for r in data['rows']}
-        pending=[s for s in excluded if isinstance(s,str) and s not in known] if isinstance(excluded,list) else []
-        if pending:text+=' Não incluídos do arquivo: '+', '.join(pending)+'. A simulação considera apenas a carteira cadastrada.'
         self.status.setText(text)
         values=[]
         for r in data['rows']:
@@ -294,10 +267,6 @@ class InvestmentsPage(QWidget):
             group=groups.setdefault(key,dict(owned=[],watch=[],value=0))
             group['owned' if r['owned'] else 'watch'].append(r['symbol']);group['value']+=r['value'] or 0
         fill_table(self.sectors,[(i,[CLASSES[k[0]],k[1],', '.join(g['owned']) or '—',', '.join(g['watch']) or '—',brl(g['value']),'••••' if active() else percent_text(g['value']*10000//data['total'] if data['total'] else 0)]) for i,(k,g) in enumerate(sorted(groups.items()))])
-        source=self.service.db.get_setting('investments_import_source')
-        stamp=self.service.db.get_setting('investments_imported_at')
-        self.import_status.setText(('Última importação: '+source+' · '+display_date(stamp[:10]) if stamp else 'Nenhuma carteira importada. Você também pode cadastrar seus ativos manualmente.'))
-        self.radar_button.setVisible(bool(self.service.db.get_setting('investments_radar_url')))
         difference=sum(r['result'] or 0 for r in data['rows'])
         value=self.metrics[2].value;value.setObjectName('negative' if difference<0 else 'positive');value.style().unpolish(value);value.style().polish(value)
         if getattr(self,'saved_targets',None)!=self.service.strategy():self.load_targets()
@@ -340,28 +309,6 @@ class InvestmentsPage(QWidget):
         try:self.service.remove(ident,row['revision']);self.window.refresh()
         except (ValueError,sqlite3.Error) as exc:error_message(self,exc)
 
-    def import_radar(self):
-        path,_=QFileDialog.getOpenFileName(self,'Arquivo de carteira preparado do Radar','','Carteira JSON (*.json)')
-        if not path:return
-        try:
-            with open(path,'rb') as stream:preview=read_import(stream.read(131073))
-            dialog=ImportDialog(preview,self)
-            if not dialog.exec():return
-            records=dialog.selected()
-            if not records:raise ValueError('Marque ao menos uma posição para importar.')
-            if dialog.overwrite.isChecked() and question(self,'Confirmar atualização','Substituir as posições existentes pelos dados históricos selecionados? Confira quantidades e datas antes de continuar.') is not True:return
-            with self.service.db.transaction():
-                result=self.service.import_positions(records,update_existing=dialog.overwrite.isChecked(),source=preview['source'])
-                selected={r['symbol'] for r in records}
-                self.service.db.set_setting('investments_excluded_symbols',json.dumps([r['values']['symbol'] for r in preview['rows'] if r['values']['symbol'] not in selected]))
-                if preview.get('source_url'):self.service.db.set_setting('investments_radar_url',preview['source_url'])
-            self.window.refresh()
-            QMessageBox.information(self,'Carteira importada',f'{result[0]} adicionadas, {result[1]} atualizadas e {result[2]} existentes preservadas. Atualize as cotações e confira o saldo da renda fixa antes de simular.')
-        except (ValueError,sqlite3.Error,OSError) as exc:error_message(self,exc)
-
-    def open_radar(self):
-        url=self.service.db.get_setting('investments_radar_url')
-        if re.fullmatch(r'https://chatgpt\.com/c/[0-9a-fA-F-]{36}',url):QDesktopServices.openUrl(QUrl(url))
 
     def update_quotes(self):
         if self.quote_running:return

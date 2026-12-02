@@ -22,9 +22,9 @@ def main():
         font=Path(os.environ.get('WINDIR','C:/Windows'))/'Fonts'/name
         if font.exists():QFontDatabase.addApplicationFont(str(font))
     app.setFont(QFont('Segoe UI',10))
-    output=ROOT/'docs/previews/v1.11.0';output.mkdir(parents=True,exist_ok=True)
+    output=ROOT/'docs/previews/v1.11.1';output.mkdir(parents=True,exist_ok=True)
     for theme in ('light','dark'):
-        db=Database(ROOT/'.qa/design-release-1.11.0'/theme/'horizonte.sqlite3')
+        db=Database(ROOT/'.qa/design-release-1.11.1'/theme/'horizonte.sqlite3')
         seed(db);seed_challenges(db);seed_recurring(db);seed_investments(db);db.set_setting('theme',theme)
         from datetime import date
         from horizonte.services.investments import InvestmentService
@@ -84,7 +84,7 @@ def main():
             window.toggle_theme();app.processEvents();window.toggle_theme();app.processEvents()
         finally:window.close();db.close()
         print(theme+': dez telas em oito tamanhos; quatro abas de investimentos, análises abertas e modo privado.',flush=True)
-    db=Database(ROOT/'.qa/design-release-1.11.0/empty/horizonte.sqlite3')
+    db=Database(ROOT/'.qa/design-release-1.11.1/empty/horizonte.sqlite3')
     window=MainWindow(FinanceService(db),BackupService(db),demo=True)
     try:
         window.resize(1366,768);window.show();app.processEvents();app.processEvents()

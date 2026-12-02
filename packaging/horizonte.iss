@@ -1,7 +1,7 @@
 ; Gerado com Inno Setup 6.7.4. tools/build_installer.py fornece a versão.
 ; O banco do usuário não é instalado nem removido por este script.
 #ifndef MyAppVersion
-  #define MyAppVersion "1.11.0"
+  #define MyAppVersion "1.11.1"
 #endif
 #ifndef MySourceDir
   #define MySourceDir "..\dist\" + MyAppVersion + "\Horizonte"

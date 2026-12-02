@@ -1,7 +1,7 @@
-HORIZONTE 1.11.0 - FINANÇAS E INVESTIMENTOS PARA WINDOWS
+HORIZONTE 1.11.1 - FINANÇAS E INVESTIMENTOS PARA WINDOWS
 
 INSTALAR E ATUALIZAR
-Feche a versão anterior e execute Horizonte-1.11.0-Instalador.exe.
+Feche a versão anterior e execute Horizonte-1.11.1-Instalador.exe.
 O portátil exige extrair a pasta Horizonte inteira, mantendo _internal ao lado do EXE.
 Dispensa Python e servidor. Os dados ficam em %LOCALAPPDATA%\HorizonteFinancas.
 A migração para v11 cria backup preventivo. Atualizar não apaga seu banco.
@@ -63,3 +63,7 @@ O aviso de atualização consulta a última release pública em github.com/LuanC
 A consulta ocorre ao abrir, no máximo uma vez por dia, e pode ser desativada.
 Você escolhe baixar/instalar. Nenhum dado financeiro é enviado ao GitHub.
 Commit/tag isolados não geram aviso: publique uma release estável com o instalador.
+
+EDIÇÃO PÚBLICA
+Não inclui Radar de investimentos nem conexão com celular.
+Os investimentos, relatórios e backups locais continuam disponíveis.

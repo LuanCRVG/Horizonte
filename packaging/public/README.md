@@ -55,6 +55,6 @@ com tag `vX.Y.Z` e o instalador `Horizonte-X.Y.Z-Instalador.exe` anexado.
 O aplicativo verifica ao abrir, no máximo uma vez por dia, ou por Configurações.
 Ele avisa e abre a página da release; a instalação é uma escolha do usuário.
 
-Este repositório contém a versão Windows. O aplicativo Android não é distribuído
-nesta publicação. Disponibilizar o código publicamente não define, por si só,
+Esta é a edição pública independente para Windows, sem Radar de investimentos
+e sem conexão ou sincronização com celular. Cadastre a carteira manualmente. Disponibilizar o código publicamente não define, por si só,
 uma licença para o código próprio; nenhuma licença adicional foi escolhida nesta etapa.

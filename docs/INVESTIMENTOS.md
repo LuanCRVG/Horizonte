@@ -122,19 +122,6 @@ Valores que não compram outra unidade ficam na coluna Fica reservado. A soma
 dos valores destinados aos ativos, inclusive destinos ainda não escolhidos,
 é exatamente o aporte. A simulação não modifica a carteira nem movimenta o caixa.
 
-## Radar e importação
-
-O executável não possui acesso permanente ao histórico do ChatGPT. Um arquivo
-`horizonte.investments.v1` preparado a partir da conversa pode ser conferido e
-importado. A prévia permite desmarcar registros antigos. Posições existentes
-são preservadas por padrão; atualizar exige escolha explícita e confirmação.
-Ticker único impede duplicar posições. Posições excluídas da importação ficam
-sinalizadas, pois os resultados só consideram o que foi cadastrado.
-
-Arquivos de carteira preparados para uma pessoa não são incorporados ao instalador,
-à demonstração ou ao pacote de fontes. A planilha de referência é apenas fonte
-da estrutura/lógica; seus valores de exemplo não são importados como posições reais.
-
 ## Dados e compatibilidade
 
 A migração v9 acrescentou investment_positions. A v10 acrescentou investment_trades
@@ -144,8 +131,8 @@ patrimônio. As outras tabelas financeiras são mantidas.
 Há backup preventivo antes da migração. Backups/restauração e Zerar dados
 incluem posições, histórico e preferências de investimentos. Essa área não altera as
 preferências de Guardar e aproveitar, baixas, saldos ou transferências.
-O Android e o protocolo de sincronização existentes não foram alterados;
-os investimentos ainda não são enviados ao celular.
+A edição pública 1.11.1 não inclui integração com chats nem sincronização com celular.
+As posições e operações são cadastradas no próprio Windows.
 
 Fonte e contrato de preços: https://brapi.dev/docs/acoes/list.
 É usada a listagem pública de ativos da B3, sem chave. A consulta baixa o

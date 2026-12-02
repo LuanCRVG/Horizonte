@@ -1,12 +1,9 @@
 """Carteira independente do caixa: salvar posição e simular nunca dá baixa/aporta."""
-from datetime import date,datetime,timezone
+from datetime import date,datetime
 from decimal import Decimal
 import json,re
-from horizonte.investments import CLASSES,SCALE,MAX_UNITS,decimal_units,valuation,toward_targets,purchase_estimate,split_cents
+from horizonte.investments import CLASSES,MAX_UNITS,valuation,toward_targets,purchase_estimate,split_cents
 from horizonte.money import MAX_CENTS
-
-
-def utcnow():return datetime.now(timezone.utc).isoformat(timespec='seconds')
 
 
 def valid_position(value):
@@ -159,42 +156,3 @@ class InvestmentService:
                             (fields['price_units'],fields['price_source'],fields['price_as_of'],fields['checked_at'],row['id']))
                 con.execute("INSERT INTO audit(entity,entity_id,action) VALUES ('investment',?,'quote_updated')",(row['id'],));changed+=1
         return changed,skipped
-
-    def import_positions(self,records,*,update_existing=False,source=''):
-        if not isinstance(records,list) or len(records)>100:raise ValueError('Importe até 100 posições por vez.')
-        records=[valid_position(r) for r in records]
-        if len({r['symbol'] for r in records})!=len(records):raise ValueError('Há códigos duplicados no arquivo.')
-        added=updated=skipped=0
-        with self.db.transaction() as con:
-            for fields in records:
-                old=con.execute('SELECT * FROM investment_positions WHERE symbol=?',(fields['symbol'],)).fetchone()
-                if old and not update_existing:skipped+=1;continue
-                self.save(fields,ident=old['id'] if old else None,expected_revision=old['revision'] if old else None)
-                if old:updated+=1
-                else:added+=1
-            self.db.set_setting('investments_import_source',str(source)[:500])
-            self.db.set_setting('investments_imported_at',utcnow())
-        return added,updated,skipped
-
-
-def read_import(content):
-    if len(content)>131072:raise ValueError('O arquivo de carteira deve ter até 128 KB.')
-    try:data=json.loads(content.decode('utf-8-sig'))
-    except (UnicodeError,ValueError):raise ValueError('Selecione um arquivo JSON de carteira válido.') from None
-    if not isinstance(data,dict) or data.get('format')!='horizonte.investments.v1' or not isinstance(data.get('positions'),list):
-        raise ValueError('Formato de carteira desconhecido.')
-    if len(data['positions'])>100:raise ValueError('Importe até 100 posições por vez.')
-    rows=[]
-    for entry in data['positions']:
-        if not isinstance(entry,dict):raise ValueError('Posição inválida no arquivo.')
-        fields={k:entry[k] for k in ('symbol','name','asset_class','sector','notes','weight','in_plan','price_source','price_as_of') if k in entry}
-        for source,key in (('quantity','quantity_units'),('average_price','average_units'),('price','price_units')):
-            fields[key]=decimal_units(entry[source]) if entry.get(source) is not None else (None if key=='price_units' else 0)
-        for source,key in (('balance','balance_cents'),('principal','principal_cents')):
-            if entry.get(source) is not None:
-                scaled=decimal_units(entry[source]);fields[key]=(scaled*100+SCALE//2)//SCALE
-        rows.append(dict(values=valid_position(fields),selected=entry.get('selected',True) is True))
-    source_url=data.get('source_url','')
-    if not isinstance(source_url,str) or (source_url and not re.fullmatch(r'https://chatgpt\.com/c/[0-9a-fA-F-]{36}',source_url)):
-        raise ValueError('O link de origem do Radar é inválido.')
-    return dict(source=str(data.get('source','Arquivo importado'))[:500],source_url=source_url,note=str(data.get('note',''))[:2000],rows=rows)

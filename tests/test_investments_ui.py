@@ -18,6 +18,31 @@ def app():
     QCoreApplication.sendPostedEvents(None,QEvent.Type.DeferredDelete);app.processEvents()
 
 
+def test_public_edition_ignores_legacy_radar_and_mobile_settings(app,finance):
+    from PySide6.QtWidgets import QLabel,QAbstractButton
+    from horizonte.edition import PUBLIC_EDITION
+    f=finance[0]
+    settings={'investments_import_source':'ORIGEM-PRIVADA-ANTIGA',
+              'investments_imported_at':'2024-01-01T08:00:00',
+              'investments_radar_url':'https://example.com/conversa-antiga',
+              'investments_excluded_symbols':'["ATIVO-PRIVADO-OMITIDO"]',
+              'sync_database_id':'vinculo-antigo'}
+    for key,value in settings.items():f.db.set_setting(key,value)
+    window=MainWindow(f,BackupService(f.db),demo=True)
+    try:
+        assert PUBLIC_EDITION and not hasattr(window,'open_local_sync')
+        page=window.pages[9]
+        assert not hasattr(page,'import_radar') and not hasattr(page,'open_radar')
+        text='\n'.join(w.text() for kind in (QLabel,QAbstractButton) for w in window.findChildren(kind))
+        for removed in ('Radar','Sincronizar','Horizonte no celular','ORIGEM-PRIVADA-ANTIGA','ATIVO-PRIVADO-OMITIDO'):
+            assert removed not in text
+        window.set_theme('dark');window.resize(1920,1080);window.refresh()
+        assert all(f.db.get_setting(key)==value for key,value in settings.items())
+        assert page.quote_button.isEnabled() and page.tabs.count()==4
+        assert window.pages[7].backup_folder is not None
+    finally:window.close()
+
+
 def test_aporte_percent_uses_own_fortnight_and_never_changes_cash(app,finance,entry,monkeypatch):
     f,_,_,income,_=finance
     entry(kind='income',category_id=income,value=288700,due='2024-11-15',status='pending',paid=None)
@@ -83,27 +108,6 @@ def test_quote_completion_updates_on_ui_thread_and_invalidates_plan(app,finance)
     finally:window.close()
 
 
-def test_import_preserves_existing_position_and_exposes_omitted_reference(app,finance,tmp_path,monkeypatch):
-    import json
-    from PySide6.QtWidgets import QDialog
-    from horizonte.ui.investments import ImportDialog
-    f=finance[0];s=InvestmentService(f.db)
-    ident=s.save(dict(symbol='ALFA3',name='Existente',asset_class='acoes',quantity_units=units('1')))
-    data={'format':'horizonte.investments.v1','source':'Teste','positions':[
-        {'symbol':'ALFA3','name':'Registro antigo','asset_class':'acoes','quantity':'9'},
-        {'symbol':'BETA11','name':'Fundo teste','asset_class':'fiis','quantity':'2','average_price':'8.5083'},
-        {'symbol':'CDB-ANTIGO','name':'Referência antiga','asset_class':'renda_fixa','balance':'100.00','selected':False}]}
-    path=tmp_path/'carteira.json';path.write_text(json.dumps(data),encoding='utf-8')
-    monkeypatch.setattr('horizonte.ui.investments.QFileDialog.getOpenFileName',lambda *_:(str(path),''))
-    monkeypatch.setattr(ImportDialog,'exec',lambda self:QDialog.DialogCode.Accepted)
-    monkeypatch.setattr('horizonte.ui.investments.QMessageBox.information',lambda *_:None)
-    window=MainWindow(f,BackupService(f.db))
-    try:
-        page=window.pages[9];page.import_radar()
-        assert s.get(ident)['quantity_units']==units('1')
-        assert {r['symbol'] for r in s.all()}=={'ALFA3','BETA11'}
-        assert 'CDB-ANTIGO' in page.status.text()
-    finally:window.close()
 
 
 def test_csv_export_reconciles_to_aporte(app,finance,tmp_path,monkeypatch):

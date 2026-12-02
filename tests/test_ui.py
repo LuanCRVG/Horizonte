@@ -42,38 +42,6 @@ def release_test_windows(app):
     app.processEvents()
 
 
-def test_local_sync_selector_uses_ip_data_in_qr_and_clipboard(app, finance, monkeypatch):
-    import json
-    import threading
-    import time
-    from horizonte.network_addresses import LanAddress
-    from horizonte.ui import local_sync
-
-    class Server:
-        def __init__(self, path):
-            self.port=47832; self.deadline=time.monotonic()+900
-            self.status='Conexão de teste'; self.changed=threading.Event(); self.closed=False
-        def pairing_code(self,address):
-            assert address=='192.168.50.10'
-            return json.dumps({'host':address,'protocol':1})
-        def close(self): self.closed=True
-
-    monkeypatch.setattr(local_sync,'local_lan_addresses',lambda:[LanAddress('192.168.50.10','Wi-Fi',True)])
-    monkeypatch.setattr(local_sync,'LocalSyncServer',Server)
-    window=MainWindow(finance[0],BackupService(finance[0].db),demo=True)
-    dialog=local_sync.LocalSyncDialog(window)
-    assert dialog.address.currentText()=='Wi-Fi · 192.168.50.10 · recomendado'
-    assert dialog.address.currentData()=='192.168.50.10'
-    dialog.start()
-    server=dialog.server
-    assert not dialog.qr.pixmap().isNull()
-    dialog.copy_code()
-    assert json.loads(QApplication.clipboard().text())['host']=='192.168.50.10'
-    dialog.poll()
-    assert 'Wi-Fi' in dialog.status.text() and '47832' in dialog.status.text()
-    dialog.accept()
-    assert server.closed and dialog.server is None
-    window.close()
 
 
 def test_registry_forms_save_real_data(app, db):
