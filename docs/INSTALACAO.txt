@@ -1,0 +1,20 @@
+HORIZONTE - INSTALAÇÃO E ATUALIZAÇÃO
+
+Feche o Horizonte e seus formulários antes de instalar ou atualizar.
+O programa é instalado para sua conta do Windows, sem servidor ou Python.
+Você pode escolher um atalho na área de trabalho durante a instalação.
+
+Os dados ficam em %LOCALAPPDATA%\HorizonteFinancas, separados do programa.
+O instalador não acompanha, substitui ou remove um banco pessoal. A primeira
+abertura verifica a versão do banco e cria backup preventivo antes da migração.
+A versão 1.11 usa o esquema v11 e preserva as posições e o histórico anteriores.
+
+O aplicativo instalado e o portátil usam a mesma pasta de dados. Abra somente
+uma versão de cada vez e mantenha um backup em outro dispositivo.
+Desinstalar remove o programa e atalhos, preservando seus arquivos financeiros.
+Relatórios CSV/PDF não substituem o backup disponível em Configurações.
+
+As releases públicas ficam em https://github.com/LuanCRVG/Horizonte/releases.
+O aviso de atualização consulta somente a versão pública no GitHub. Você escolhe
+baixar e instalar; nenhum dado financeiro é enviado nessa consulta.
+Os pacotes são gerados localmente e não têm assinatura digital.

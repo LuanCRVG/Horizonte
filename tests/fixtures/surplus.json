@@ -1,0 +1,11 @@
+[
+  {"available":288700,"reserve_bps":6000,"reserve":173220,"fun":115480},
+  {"available":0,"reserve_bps":6000,"reserve":0,"fun":0},
+  {"available":-26780,"reserve_bps":6000,"reserve":0,"fun":0},
+  {"available":288700,"reserve_bps":7000,"reserve":202090,"fun":86610},
+  {"available":288700,"reserve_bps":0,"reserve":0,"fun":288700},
+  {"available":288700,"reserve_bps":10000,"reserve":288700,"fun":0},
+  {"available":1,"reserve_bps":5000,"reserve":1,"fun":0},
+  {"available":3,"reserve_bps":5000,"reserve":2,"fun":1},
+  {"available":10001,"reserve_bps":3333,"reserve":3333,"fun":6668}
+]

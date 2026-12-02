@@ -1,0 +1,65 @@
+HORIZONTE 1.11.0 - FINANÇAS E INVESTIMENTOS PARA WINDOWS
+
+INSTALAR E ATUALIZAR
+Feche a versão anterior e execute Horizonte-1.11.0-Instalador.exe.
+O portátil exige extrair a pasta Horizonte inteira, mantendo _internal ao lado do EXE.
+Dispensa Python e servidor. Os dados ficam em %LOCALAPPDATA%\HorizonteFinancas.
+A migração para v11 cria backup preventivo. Atualizar não apaga seu banco.
+
+PLANEJAR AS QUINZENAS
+Cadastre contas, categorias e recebimentos/contas a pagar com vencimento.
+Você pode agrupar gastos variáveis previstos sem lançar cada compra do dia.
+No Resumo, Dia 15 cobre dias 1 a 15; Dia 30 cobre do dia 16 ao último dia do mês.
+Total soma as duas quinzenas. A sobra é receitas menos despesas registradas na seleção,
+incluindo já pagos/recebidos. Gastos não cadastrados não são deduzidos da previsão.
+Saldo bancário é informativo. O vínculo opcional em Ajustes carrega a primeira
+quinzena para a segunda. A agenda mostra todos os títulos, situação e rolagem.
+
+PAGAR E RECEBER
+Adicionar no cabeçalho permite contas a pagar ou a receber. Escolha Não recorrente,
+Parcelar ou Fixa mensal. Parcelas aceitam valor total ou por parcela e quantidade.
+Botão direito na linha permite dar baixa ou editar. Confira valor e data ao salvar.
+Recorrências permitem escolher a ocorrência ou as demais conforme a prévia.
+Comprovantes de imagem são opcionais; relatórios filtram títulos com/sem fotos.
+
+INVESTIMENTOS
+Cadastre/importe posições ou registre compras/vendas com data, quantidade, preço e custos.
+Compras somam à posição e recalculam o preço médio. Histórico oferece edição, exclusão e CSV.
+As posições anteriores ficam preservadas como posição inicial. Para incluir compras
+antigas já contidas no saldo, ajuste primeiro a posição anterior a essas operações.
+O botão direito no ativo abre operações, histórico e cadastro.
+
+RENDA FIXA
+Escolha Renda fixa no lançamento ou use o botão direito sobre o título.
+Aplicação: informe valor aplicado e eventuais custos. Saldo e custo são somados.
+Resgate: informe valor bruto, custo/principal resgatado e custos/IR/IOF do extrato.
+O saldo diminui pelo bruto; o resultado usa o líquido menos o custo resgatado.
+No resgate total, informe todo o custo/principal restante para encerrar a posição.
+Atualizar saldo registra o saldo do extrato sem mudar o principal. Não estima juros.
+Nenhuma ordem na corretora ou movimentação nas suas contas é criada.
+
+GRÁFICOS E APORTE
+Evolução usa fotografias de referência registradas localmente no Horizonte.
+Mostra valor aplicado e ganho/perda; meses sem registros não são inventados.
+A rosca mostra classes e, ao filtrar uma classe, os ativos dentro dela.
+Valores sem cotação/custo ficam identificados como incompletos.
+Atualizar cotações consulta fechamento da brapi. A fonte não informa a data do pregão.
+Renda fixa usa o extrato; exterior/cripto podem usar referência manual em reais.
+Planejar meu aporte usa metas por classe e valor ou percentual da sobra da seleção.
+Salve e confirme os percentuais antes de simular. A simulação não movimenta dinheiro.
+
+GUARDAR, DESAFIOS E RELATÓRIOS
+Guardar e aproveitar usa mês/quinzena próprios e percentuais confirmados em Salvar e Sim.
+Guardei tudo considera apenas a parte sugerida para guardar; outro valor permite parcial.
+Esse hábito, níveis e gráfico são independentes dos saldos e não movimentam dinheiro.
+Desafios guardam cronograma e depósitos; etapas concluídas aparecem em verde.
+Relatórios oferecem planejamento quinzenal, movimentações e comprovantes em PDF/CSV.
+
+PRIVACIDADE, BACKUP E ATUALIZAÇÕES
+O olho no cabeçalho ativa o modo privado. Exportações podem conter valores reais
+com confirmação. O banco local não é criptografado pelo aplicativo.
+Faça backups em Configurações. Zerar dados exige confirmação e backup verificado.
+O aviso de atualização consulta a última release pública em github.com/LuanCRVG/Horizonte.
+A consulta ocorre ao abrir, no máximo uma vez por dia, e pode ser desativada.
+Você escolhe baixar/instalar. Nenhum dado financeiro é enviado ao GitHub.
+Commit/tag isolados não geram aviso: publique uma release estável com o instalador.
