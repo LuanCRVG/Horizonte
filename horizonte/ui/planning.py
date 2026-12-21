@@ -37,10 +37,10 @@ class PlanningOverview(QWidget):
             if title!='Próxima receita':shortcuts.addWidget(item)
         self.next_income=self.shortcuts[3];self.next_income.setObjectName('quiet')
         self.shortcuts[1].setToolTip('Segunda quinzena: dias 16 ao último dia real do mês, incluindo o dia 31.')
-        self.shortcuts[2].setToolTip('Soma das receitas menos despesas das duas quinzenas do mês.')
+        self.shortcuts[2].setToolTip('Pendências do mês; o resultado completo das duas quinzenas aparece separadamente.')
         self.link=QCheckBox('Vincular 1ª e 2ª quinzenas')
         self.link.setChecked(window.service.db.get_setting('planning_link_fortnights','0')=='1')
-        self.link.setToolTip('Levar a sobra ou falta da primeira quinzena para a segunda. Em Total, as duas já são somadas.')
+        self.link.setToolTip('Reunir as duas quinzenas sem duplicar valores. O destaque usa pendências; o resultado completo inclui recebidos e pagos.')
         self.more_options=button('Ajustes',self.toggle_options);self.more_options.setObjectName('quiet')
         self.more_options.setCheckable(True);self.more_options.setChecked(self.link.isChecked())
         self.more_options.setToolTip('Data personalizada, próxima receita e vínculo entre quinzenas')
@@ -53,7 +53,7 @@ class PlanningOverview(QWidget):
             ('balance','SALDO REALIZADO','Dinheiro já disponível','metric'),
             ('income','A RECEBER','Recebimentos pendentes','positive'),
             ('expense','A PAGAR','Contas pendentes','negative'),
-            ('projected','SOBRA PREVISTA','Saldo + recebimentos − contas','metric'),
+            ('projected','SOBRA APÓS AS PENDÊNCIAS','A receber − a pagar','metric'),
         ]:
             metric=Metric(title,note,role);self.metrics[key]=metric
             if key=='projected':
@@ -64,6 +64,7 @@ class PlanningOverview(QWidget):
         self.opinion=label('','subtitle');self.opinion.setWordWrap(True);status.addWidget(self.opinion,1)
         self.help_button=button('Como é calculado?',self.toggle_explanation);self.help_button.setObjectName('quiet')
         self.help_button.setCheckable(True);status.addWidget(self.help_button);layout.addLayout(status)
+        self.period_result=label('','hint');self.period_result.setWordWrap(True);layout.addWidget(self.period_result)
         self.explanation=label('','hint');self.explanation.setWordWrap(True);self.explanation.hide();layout.addWidget(self.explanation)
         self.middle=QGridLayout();self.middle.setSpacing(14)
         self.agenda,body=card()
@@ -197,12 +198,12 @@ class PlanningOverview(QWidget):
             last=int(data['end'][-2:]);fields['range'].setText(('01' if last==15 else '16')+' — '+str(last))
             result=data['remaining']
             if index==1 and self.link.isChecked():
-                result+=periods[0]['remaining'];title=('Falta' if result<0 else 'Sobra')+' vinculada (1ª + 2ª)'
+                result+=periods[0]['remaining'];title='Resultado completo vinculado (1ª + 2ª)'
                 tooltip='Sobra/falta da primeira quinzena + receitas menos despesas da segunda.'
             else:
-                title=('Falta' if result<0 else 'Sobra')+f' da {index+1}ª quinzena'
+                title=f'Resultado completo da {index+1}ª quinzena'
                 tooltip='Receitas menos despesas somente desta quinzena, incluindo recebidos e pagos.'
-            fields['projection'].setText(title+': '+brl(abs(result)))
+            fields['projection'].setText(title+': '+brl(result))
             fields['projection'].setToolTip(tooltip);self.set_result_role(fields['projection'],result)
             show_separate=index==1 and self.link.isChecked()
             fields['remaining'].setVisible(show_separate);self.remaining_titles[index].setVisible(show_separate)
@@ -215,7 +216,7 @@ class PlanningOverview(QWidget):
             self.commitment_bars[index].style().unpolish(self.commitment_bars[index]);self.commitment_bars[index].style().polish(self.commitment_bars[index])
             text='Valores ocultos' if private_active() else f"{data['expense']*100//data['income']}% das receitas comprometidas" if data['income']>0 else 'Sem receitas cadastradas'
             self.commitment_notes[index].setText(text)
-        self.period_note.setText('Vínculo ativo: a segunda inclui a sobra ou falta da primeira.' if self.link.isChecked() else 'Quinzenas independentes. Clique em uma para consultar.')
+        self.period_note.setText('Resultado completo vinculado: a segunda inclui o resultado da primeira.' if self.link.isChecked() else 'Resultados completos de quinzenas independentes, incluindo recebidos e pagos. Clique em uma para consultar as pendências.')
 
     @staticmethod
     def set_result_role(widget,value):
@@ -268,13 +269,12 @@ class PlanningOverview(QWidget):
         self.last_cutoff=data['cutoff']
         for key,metric in self.metrics.items():metric.set_value(data[key])
         projected=self.metrics['projected']
-        outcome='FALTA' if data['projected']<0 else 'SOBRA'
-        suffix='TOTAL DO MÊS' if self.scope=='total' else 'VINCULADA' if data['linked'] else 'DA 1ª QUINZENA' if self.scope=='15' else 'DA 2ª QUINZENA' if self.scope=='30' else 'DO PERÍODO'
-        projected.heading.setText(outcome+' '+suffix)
-        projected.set_value(abs(data['projected']))
+        pending=data['pending_result']
+        projected.heading.setText('FALTA NAS PENDÊNCIAS' if pending<0 else 'SOBRA APÓS AS PENDÊNCIAS')
+        projected.set_value(abs(pending))
         interval=display_date(data['start'])+' a '+display_date(data['cutoff'])
-        projected.note.setText('Receitas − despesas · '+interval)
-        projected.value.setObjectName('negative' if data['projected']<0 else 'metric')
+        projected.note.setText('A receber − a pagar · '+interval)
+        projected.value.setObjectName('negative' if pending<0 else 'metric')
         projected.value.style().unpolish(projected.value);projected.value.style().polish(projected.value)
         self.metrics['balance'].note.setText('Realizado até '+display_date(data['cutoff']))
         self.metrics['balance'].setToolTip('Saldo bancário realizado, apenas informativo. Não é somado à sobra exclusiva da seleção.')
@@ -283,13 +283,14 @@ class PlanningOverview(QWidget):
         self.agenda_note.setText(f"{len(data['all_rows'])} título(s) de {interval} · {len(data['rows'])} pendente(s) · {on_day} a pagar no último dia. Role para ver todos.")
         self.agenda_note.setToolTip(self.account.currentText())
         mode='Total das duas quinzenas.' if self.scope=='total' else 'Quinzenas vinculadas: inclui a primeira na segunda.' if data['linked'] else 'Seleção independente, sem saldo de outra quinzena.'
-        explanation=mode+f" Receitas cadastradas {brl(data['income_total'])} − despesas cadastradas {brl(data['expense_total'])}. Inclui recebidos e pagos; saldo bancário e meses anteriores ficam fora da sobra. Pendências vencidas nesta seleção: {brl(data['overdue'])}."
+        self.period_result.setText(f"Resultado completo da seleção: {brl(data['projected'])} · Receitas {brl(data['income_total'])} − despesas {brl(data['expense_total'])}. Já recebido: {brl(data['income_paid'])} · Já pago: {brl(data['expense_paid'])}.")
+        explanation=mode+f" Destaque: ainda a receber {brl(data['income'])} − ainda a pagar {brl(data['expense'])} = {brl(pending)}. Valores já recebidos ou pagos ficam fora desse cálculo. O resultado completo inclui todos os lançamentos da seleção, uma única vez. O saldo bancário é informativo. Pendências vencidas nesta seleção: {brl(data['overdue'])}."
         self.explanation.setText(explanation)
-        self.opinion.setText(('Atenção: '+brl(data['overdue'])+' em contas vencidas nesta seleção.' if data['overdue'] else 'O período está com previsão negativa.' if data['projected']<0 else mode+' Receitas menos despesas da seleção.'))
+        self.opinion.setText(('Atenção: '+brl(data['overdue'])+' em contas vencidas nesta seleção.' if data['overdue'] else 'Os pagamentos pendentes superam os recebimentos pendentes.' if pending<0 else mode+' O destaque considera apenas valores ainda pendentes.'))
         self.opinion.setToolTip(explanation)
-        self.opinion.setObjectName('warning' if data['overdue'] or data['projected']<0 else 'subtitle')
+        self.opinion.setObjectName('warning' if data['overdue'] or pending<0 else 'subtitle')
         self.opinion.style().unpolish(self.opinion);self.opinion.style().polish(self.opinion)
-        self.metrics['projected'].setToolTip('Receitas menos despesas da seleção. Vincular leva o resultado da primeira para a segunda; Total soma as duas sem duplicar.')
+        self.metrics['projected'].setToolTip('Somente a receber menos a pagar; não inclui saldo bancário nem valores já realizados. O resultado completo aparece abaixo. Vincular reúne as duas quinzenas; Total soma o mês sem duplicar.')
         for i,item in enumerate(self.shortcuts):item.setChecked(i<3 and self.scope==('15','30','total')[i])
         fill_table(self.bills,[(r['id'],[display_date(r['due_date']),r['description'],'Despesa' if r['kind']=='expense' else 'Receita',brl(r['amount_cents']),'Pendente' if r['status']=='pending' else 'Pago' if r['kind']=='expense' else 'Recebido']) for r in data['all_rows']])
         self.adjust_agenda_height()

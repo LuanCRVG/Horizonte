@@ -2,6 +2,24 @@ from horizonte.services.planning import PlanningService
 import pytest
 
 
+def test_pending_result_is_separate_from_complete_budget_and_bank_balance(finance,entry):
+    f,a,b,income,_=finance
+    salary=entry(description='Recebimento de exemplo',kind='income',category_id=income,value=250000,due='2024-01-30',status='pending',paid=None)
+    bill=entry(description='Conta pendente de exemplo',value=59333,due='2024-01-30',status='pending',paid=None)
+    entry(description='Conta já paga de exemplo',value=64000,due='2024-01-30',paid='2024-01-20')
+    entry(account_id=b,value=90000,due='2024-01-30',status='pending',paid=None)
+    plan=PlanningService(f)
+    data=plan.overview('2024-01-30',scope='30',account_id=a)
+    assert (data['income'],data['expense'],data['pending_result'])==(250000,59333,190667)
+    assert data['projected']==126667 and data['expense_paid']==64000
+    assert data['balance']==36000
+    for ident in (bill,salary):
+        row=f.entry(ident);f.settle_entry(ident,row['amount_cents'],'2024-01-30',expected_revision=row['revision'])
+        data=plan.overview('2024-01-30',scope='30',account_id=a)
+        assert data['projected']==126667
+    assert data['pending_result']==0 and data['income_paid']==250000
+
+
 def overview_example(finance,entry):
     f,a,b,income,expense=finance
     ids=[]

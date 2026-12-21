@@ -25,7 +25,7 @@ class FortnightReportPanel(QWidget):
         self.applied=label('','subtitle');self.applied.setWordWrap(True);layout.addWidget(self.applied)
         self.explanation=label('','hint');self.explanation.setWordWrap(True);layout.addWidget(self.explanation)
         self.metrics_layout=QGridLayout();self.metrics_layout.setSpacing(12)
-        self.metrics=[Metric('A RECEBER','Pendências até o fim da seleção','positive'),Metric('A PAGAR','Pendências até o fim da seleção','negative'),Metric('SOBRA PREVISTA','Saldo realizado + pendências')]
+        self.metrics=[Metric('A RECEBER','Pendências até o fim da seleção','positive'),Metric('A PAGAR','Pendências até o fim da seleção','negative'),Metric('SOBRA APÓS AS PENDÊNCIAS','A receber − a pagar')]
         self.metric_columns=0;self.arrange(3);layout.addLayout(self.metrics_layout)
         exports=QHBoxLayout();self.csv=button('Exportar CSV',lambda:self.export('csv'));self.pdf=button('Exportar PDF',lambda:self.export('pdf'))
         exports.addWidget(self.csv);exports.addWidget(self.pdf);exports.addStretch();layout.addLayout(exports)
@@ -40,7 +40,7 @@ class FortnightReportPanel(QWidget):
             for widget in (title,summary,detail,carry_title,carry,calculation):body.addWidget(widget)
             self.sections.append(dict(box=box,title=title,summary=summary,table=detail,carry_title=carry_title,carry=carry,calculation=calculation))
             layout.addWidget(box)
-        note=label('As quinzenas agrupam os lançamentos pelo vencimento: dias 1 a 15 e 16 ao último dia do mês. A sobra separada é receitas menos despesas da própria quinzena. Para consultar saldo anterior e pendências acumuladas, escolha Total acumulado.','subtitle')
+        note=label('As quinzenas agrupam os lançamentos pelo vencimento: dias 1 a 15 e 16 ao último dia do mês. O destaque mostra a receber menos a pagar; o resultado completo inclui recebidos e pagos. Para consultar saldo anterior e pendências acumuladas, escolha Total acumulado.','subtitle')
         note.setWordWrap(True);layout.addWidget(note);layout.addStretch()
         self.account.currentIndexChanged.connect(self.apply);self.period.currentIndexChanged.connect(self.apply)
 
@@ -78,22 +78,24 @@ class FortnightReportPanel(QWidget):
         self.snapshot=snapshot;t=snapshot.totals
         self.explanation.setText(snapshot.explanation)
         self.applied.setText(snapshot.reference[5:7]+'/'+snapshot.reference[:4]+' · '+snapshot.account_name+' · '+self.period.currentText()+' · '+str(len(snapshot.rows))+' lançamento(s) no período')
-        self.metrics[0].set_value(snapshot.receivable);self.metrics[1].set_value(snapshot.payable);self.metrics[2].set_value(abs(snapshot.result))
-        self.metrics[2].heading.setText(snapshot.result_label.upper())
-        value=self.metrics[2].value;value.setObjectName('negative' if snapshot.result<0 else 'metric')
+        shown=snapshot.result if snapshot.cumulative else snapshot.pending_result
+        title=snapshot.result_label if snapshot.cumulative else snapshot.pending_result_label
+        self.metrics[0].set_value(snapshot.receivable);self.metrics[1].set_value(snapshot.payable);self.metrics[2].set_value(abs(shown))
+        self.metrics[2].heading.setText(title.upper())
+        value=self.metrics[2].value;value.setObjectName('negative' if shown<0 else 'metric')
         value.style().unpolish(value);value.style().polish(value)
         for metric in self.metrics[:2]:metric.note.setText('Pendências até o fim do mês, com anteriores' if snapshot.cumulative else f'Somente pendências da {snapshot.selected}ª quinzena')
-        self.metrics[2].note.setText('Saldo + pendências até '+display_date(snapshot.sections[-1].end) if snapshot.cumulative else 'Receitas − despesas da própria quinzena')
+        self.metrics[2].note.setText('Saldo + pendências até '+display_date(snapshot.sections[-1].end) if snapshot.cumulative else 'A receber − a pagar; somente pendências')
         for ui in self.sections:ui['box'].hide()
         for section in snapshot.sections:
             ui=self.sections[section.number-1];ui['box'].show();v=section.totals
             ui['title'].setText(f'{section.number}ª quinzena · '+display_date(section.start)+' a '+display_date(section.end))
-            ui['summary'].setText(f"Receitas cadastradas: {brl(v['income_total'])} · Despesas cadastradas: {brl(v['expense_total'])}\nJá recebido: {brl(v['income_paid'])} · Já pago: {brl(v['expense_paid'])}\nAinda a receber na quinzena: {brl(v['income_pending'])} · Ainda a pagar na quinzena: {brl(v['expense_pending'])}\n"+('Falta exclusiva desta quinzena: ' if v['remaining']<0 else 'Sobra exclusiva desta quinzena: ')+brl(abs(v['remaining'])))
+            ui['summary'].setText(f"Receitas cadastradas: {brl(v['income_total'])} · Despesas cadastradas: {brl(v['expense_total'])}\nJá recebido: {brl(v['income_paid'])} · Já pago: {brl(v['expense_paid'])}\nAinda a receber na quinzena: {brl(v['income_pending'])} · Ainda a pagar na quinzena: {brl(v['expense_pending'])}\nResultado completo desta quinzena: {brl(v['remaining'])}")
             fill_table(ui['table'],[(r['id'],[display_date(r['due_date']),r['description'],'Receita' if r['kind']=='income' else 'Despesa',r['category_name'],r['account_name'],('Recebido' if r['kind']=='income' else 'Pago') if r['status']=='paid' else 'Pendente',brl(r['amount_cents']),brl(r['amount_cents'] if r['status']=='pending' else 0)]) for r in section.rows])
             decorate_categories(ui['table'],section.rows,self.window.service.categories(),3)
             fill_table(ui['carry'],[(r['id'],[display_date(r['due_date']),r['description'],'A receber' if r['kind']=='income' else 'A pagar',r['account_name'],brl(r['amount_cents'])]) for r in section.carried])
             ui['carry_title'].setVisible(snapshot.cumulative and bool(section.carried));ui['carry'].setVisible(snapshot.cumulative and bool(section.carried))
-            calculation=f"Cálculo exclusivo da {section.number}ª quinzena: receitas {brl(v['income_total'])} − despesas {brl(v['expense_total'])} = {brl(v['remaining'])}. Recebidos e pagos já estão nesses totais."
+            calculation=f"Pendências da {section.number}ª quinzena: a receber {brl(v['income_pending'])} − a pagar {brl(v['expense_pending'])} = {brl(v['income_pending']-v['expense_pending'])}.\nResultado completo: receitas {brl(v['income_total'])} − despesas {brl(v['expense_total'])} = {brl(v['remaining'])}. Recebidos e pagos já estão nesses totais."
             if snapshot.cumulative:calculation+=f"\nSaldo acumulado até {display_date(section.end)}: saldo realizado {brl(section.balance)} + receitas pendentes anteriores {brl(section.carried_income)} − contas pendentes anteriores {brl(section.carried_expense)} + a receber na quinzena {brl(v['income_pending'])} − a pagar na quinzena {brl(v['expense_pending'])} = {brl(section.projected)}."
             ui['calculation'].setText(calculation)
         self.csv.setEnabled(True);self.pdf.setEnabled(True)

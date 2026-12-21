@@ -438,7 +438,7 @@ def test_overview_separates_budget_from_bank_balance_and_filters_account(app,fin
     overview=window.pages[0].planning
     overview.select_period('15')
     overview.account.setCurrentIndex(overview.account.findData(account))
-    assert overview.metrics['projected'].heading.text()=='FALTA DA 1ª QUINZENA'
+    assert overview.metrics['projected'].heading.text()=='FALTA NAS PENDÊNCIAS'
     assert overview.metrics['projected'].value.text()==brl(150000)
     assert overview.metrics['expense'].value.text()==brl(150000)
     assert overview.bills.rowCount()==1
@@ -446,6 +446,32 @@ def test_overview_separates_budget_from_bank_balance_and_filters_account(app,fin
     assert not page.details.isHidden()
     page.details_toggle.click();assert page.details.isHidden()
     window.close()
+
+
+@pytest.mark.parametrize('theme',['light','dark'])
+def test_overview_and_report_show_pending_leftover_and_complete_result_separately(app,finance,entry,theme):
+    f,a,_,income,_=finance;f.db.set_setting('theme',theme)
+    salary=entry(kind='income',category_id=income,value=250000,due='2024-01-30',status='pending',paid=None)
+    entry(value=59333,due='2024-01-30',status='pending',paid=None)
+    entry(value=64000,due='2024-01-30',paid='2024-01-20')
+    window=MainWindow(f,BackupService(f.db),demo=True)
+    try:
+        window.year.setValue(2024);window.month.setCurrentIndex(0)
+        view=window.pages[0].planning;view.account.setCurrentIndex(view.account.findData(a));view.select_period('30')
+        report=window.pages[6].fortnights;report.account.setCurrentIndex(report.account.findData(a));report.period.setCurrentIndex(report.period.findData(2))
+        assert view.metrics['projected'].value.text()=='R$ 1.906,67'
+        assert report.metrics[2].value.text()=='R$ 1.906,67'
+        assert view.metrics['projected'].heading.text()==report.metrics[2].heading.text()=='SOBRA APÓS AS PENDÊNCIAS'
+        assert 'R$ 1.266,67' in view.period_result.text() and 'Já pago: R$ 640,00' in view.period_result.text()
+        assert 'Resultado completo desta quinzena: R$ 1.266,67' in report.sections[1]['summary'].text()
+        row=f.entry(salary);f.settle_entry(salary,250000,'2024-01-30',expected_revision=row['revision']);window.refresh()
+        assert view.metrics['projected'].value.text()=='R$ 593,33'
+        assert view.metrics['projected'].heading.text()=='FALTA NAS PENDÊNCIAS'
+        assert 'R$ 1.266,67' in view.period_result.text()
+        window.toggle_privacy()
+        assert '1.266,67' not in view.period_result.text() and '640,00' not in view.period_result.text()
+        assert '1.266,67' not in report.sections[1]['summary'].text()
+    finally:window.close()
 
 
 def test_overview_large_money_does_not_force_horizontal_scroll(app,finance,entry):
@@ -469,7 +495,7 @@ def test_overview_day15_day30_total_and_optional_link_are_consistent(app,finance
     window=MainWindow(f,BackupService(f.db));window.year.setValue(2024);window.month.setCurrentIndex(0);view=window.pages[0].planning
     try:
         assert not view.link.isChecked()
-        for index,scope,result,heading in [(0,'15','R$ 300,00','SOBRA DA 1ª QUINZENA'),(1,'30','R$ 700,00','SOBRA DA 2ª QUINZENA'),(2,'total','R$ 1.000,00','SOBRA TOTAL DO MÊS')]:
+        for index,scope,result,heading in [(0,'15','R$ 300,00','SOBRA APÓS AS PENDÊNCIAS'),(1,'30','R$ 700,00','SOBRA APÓS AS PENDÊNCIAS'),(2,'total','R$ 1.000,00','SOBRA APÓS AS PENDÊNCIAS')]:
             view.shortcuts[index].click()
             assert view.scope==scope and view.metrics['projected'].value.text()==result
             assert view.metrics['projected'].heading.text()==heading
@@ -478,8 +504,8 @@ def test_overview_day15_day30_total_and_optional_link_are_consistent(app,finance
         view.shortcuts[1].click();assert view.bills.rowCount()==2
         view.link.setChecked(True)
         assert view.metrics['projected'].value.text()=='R$ 1.000,00' and view.bills.rowCount()==4
-        assert view.metrics['projected'].heading.text()=='SOBRA VINCULADA'
-        assert 'R$ 1.000,00' in view.cards[1]['projection'].text() and 'vinculada' in view.cards[1]['projection'].text()
+        assert view.metrics['projected'].heading.text()=='SOBRA APÓS AS PENDÊNCIAS'
+        assert 'R$ 1.000,00' in view.cards[1]['projection'].text() and 'vinculado' in view.cards[1]['projection'].text()
         view.link.setChecked(False);assert view.metrics['projected'].value.text()=='R$ 700,00'
         view.link.setChecked(True);window.close()
         fresh=MainWindow(f,BackupService(f.db));restored=fresh.pages[0].planning
@@ -546,7 +572,7 @@ def test_overview_custom_date_updates_month_without_linking(app,finance,entry):
         view.cutoff.setDate(QDate(2024,2,20))
         assert window.period()==('2024-02-01','2024-02-29')
         assert view.scope=='date' and not view.link.isChecked()
-        assert view.metrics['projected'].value.text()=='R$ 100,00' and view.metrics['projected'].heading.text()=='FALTA DO PERÍODO'
+        assert view.metrics['projected'].value.text()=='R$ 100,00' and view.metrics['projected'].heading.text()=='FALTA NAS PENDÊNCIAS'
         assert view.cards[1]['range'].text()=='16 — 29'
         view.shortcuts[1].click();assert view.cutoff.date()==QDate(2024,2,29)
     finally:window.close()
@@ -567,7 +593,7 @@ def test_fortnight_report_ui_selection_totals_and_invalidation(app,finance,entry
     assert panel.sections[0]['box'].isHidden() and not panel.sections[1]['box'].isHidden()
     assert panel.snapshot.totals['expense_pending']==20000 and panel.snapshot.totals['carried_expense']==10000
     assert panel.metrics[1].value.text()=='R$ 200,00'
-    assert panel.metrics[2].value.text()=='R$ 200,00' and panel.metrics[2].heading.text()=='FALTA DA 2ª QUINZENA'
+    assert panel.metrics[2].value.text()=='R$ 200,00' and panel.metrics[2].heading.text()=='FALTA NAS PENDÊNCIAS'
     assert panel.sections[1]['carry'].isHidden()
     panel.invalidate();assert panel.metrics[2].value.text()=='—' and panel.sections[1]['box'].isHidden()
     window.close()
@@ -582,7 +608,7 @@ def test_fortnight_surplus_switches_automatically_between_separate_and_total(app
     window=MainWindow(f,BackupService(f.db));window.year.setValue(2024);window.month.setCurrentIndex(0)
     panel=window.pages[6].fortnights
     try:
-        for selected,expected,heading,payable in [(1,'R$ 300,00','SOBRA DA 1ª QUINZENA','R$ 1.700,00'),(2,'R$ 700,00','SOBRA DA 2ª QUINZENA','R$ 1.800,00'),(0,'R$ 2.100,00','SALDO ACUMULADO PREVISTO','R$ 3.600,00')]:
+        for selected,expected,heading,payable in [(1,'R$ 300,00','SOBRA APÓS AS PENDÊNCIAS','R$ 1.700,00'),(2,'R$ 700,00','SOBRA APÓS AS PENDÊNCIAS','R$ 1.800,00'),(0,'R$ 2.100,00','SALDO ACUMULADO PREVISTO','R$ 3.600,00')]:
             panel.period.setCurrentIndex(panel.period.findData(selected))
             assert panel.metrics[2].value.text()==expected and panel.metrics[2].heading.text()==heading
             assert panel.metrics[1].value.text()==payable

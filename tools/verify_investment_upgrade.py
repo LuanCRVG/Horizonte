@@ -68,7 +68,7 @@ def main():
     run(old);before=snapshot();assert len(before['entries'])>=7 and len(before['investment_positions'])==3
     run(new);after=snapshot();assert after==before,'Dados fictícios alterados pela atualização.'
     verify_archive(new)
-    print('Atualização 1.11.0 para '+__version__+': todas as tabelas financeiras preservadas; esquema v11 sem nova migração.')
+    print('Atualização da versão anterior para '+__version__+': todas as tabelas financeiras preservadas; esquema v11 sem nova migração.')
     print('EXE/ZIP sem Radar, servidor móvel ou suas dependências. Recursos financeiros e gráficos presentes; ZIP íntegro e sem dados pessoais.')
 
 

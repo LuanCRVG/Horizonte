@@ -12,6 +12,25 @@ def zero_balance(finance):
     f.save_account('Reserva','Poupança',0,'2024-01-01',b)
 
 
+def test_exports_distinguish_pending_leftover_from_paid_and_complete_result(finance,entry,tmp_path):
+    from pypdf import PdfReader
+    f,a,_,income,_=finance
+    entry(kind='income',category_id=income,value=250000,due='2024-01-30',status='pending',paid=None)
+    entry(value=59333,due='2024-01-30',status='pending',paid=None)
+    entry(value=64000,due='2024-01-30',paid='2024-01-20')
+    report=FortnightReportService(f.db).build('2024-01-01',account_id=a,selected=2)
+    assert report.pending_result==190667 and report.result==126667
+    pdf=tmp_path/'pendencias.pdf';csv_path=pdf.with_suffix('.csv')
+    export_pdf(report,pdf);export_csv(report,csv_path)
+    text='\n'.join(p.extract_text() for p in PdfReader(pdf).pages)
+    assert 'Sobra após as pendências' in text and '1.906,67' in text
+    assert 'Resultado completo da 2ª quinzena' in text and '1.266,67' in text
+    with csv_path.open(encoding='utf-8-sig',newline='') as stream:
+        totals={r['Descrição']:r['Valor (R$)'] for r in csv.DictReader(stream,delimiter=';') if r['Seção']=='Total da seleção'}
+    assert totals[report.pending_result_label]=='1906,67'
+    assert totals[report.result_label]=='1266,67'
+
+
 def test_two_fortnights_itemized_totals_and_cumulative_leftover(finance,entry):
     f,a,_,income,_=finance;zero_balance(finance)
     ids=[entry(description='Salário 15',kind='income',category_id=income,value=200000,due='2024-01-15',status='pending',paid=None),
@@ -164,7 +183,7 @@ def test_empty_and_negative_period_do_not_use_opening_or_other_period(finance,en
     assert reports.build('2024-01-01',account_id=a,selected=2).result==0
     entry(value=50000,due='2024-01-30',status='pending',paid=None)
     negative=reports.build('2024-01-01',account_id=a,selected=2)
-    assert negative.result==-50000 and negative.result_label=='Falta da 2ª quinzena'
+    assert negative.result==-50000 and negative.result_label=='Resultado completo da 2ª quinzena'
     assert reports.build('2024-01-01',account_id=a,selected=1).result==300000
 
 

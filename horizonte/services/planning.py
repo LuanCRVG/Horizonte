@@ -31,8 +31,8 @@ class PlanningService:
     def overview(self, cutoff, *, account_id=None, scope='date', linked=False, generate=True):
         """Orçamento da seleção; ligar quinzenas é uma escolha explícita.
 
-        O saldo bancário é apenas informativo. A sobra usa receitas menos
-        despesas cadastradas, inclusive recebidos/pagos, como nos relatórios.
+        O saldo bancário é informativo. projected preserva o resultado completo,
+        incluindo recebidos/pagos. pending_result usa somente a receber − a pagar.
         """
         cutoff=iso(cutoff)
         if scope not in ('15','30','total','date') or type(linked) is not bool:
@@ -56,7 +56,8 @@ class PlanningService:
         today=date.today().isoformat()
         return dict(cutoff=end,start=start,scope=scope,linked=carries,balance=balance,
                     income=income,expense=expense,income_total=income_total,expense_total=expense_total,
-                    projected=income_total-expense_total,
+                    projected=income_total-expense_total,pending_result=income-expense,
+                    income_paid=income_total-income,expense_paid=expense_total-expense,
                     due_on_day=sum(r['amount_cents'] for r in pending if r['kind']=='expense' and r['due_date']==end),
                     overdue=sum(r['amount_cents'] for r in pending if r['kind']=='expense' and r['due_date']<min(today,end)),
                     rows=pending,all_rows=sorted(rows,key=lambda r:(r['due_date'],r['kind'],r['id'])))

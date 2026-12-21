@@ -49,6 +49,14 @@ class FortnightSnapshot:
         return self.totals['receivable_until_end'] if self.cumulative else self.totals['income_pending']
 
     @property
+    def pending_result(self):
+        return self.receivable-self.payable
+
+    @property
+    def pending_result_label(self):
+        return 'Falta nas pendências' if self.pending_result<0 else 'Sobra após as pendências'
+
+    @property
     def scope(self):
         return 'Total acumulado · mês completo' if self.cumulative else f'{self.selected}ª quinzena · saldo separado'
 
@@ -56,13 +64,13 @@ class FortnightSnapshot:
     def result_label(self):
         if self.cumulative:
             return 'Falta acumulada prevista' if self.result<0 else 'Saldo acumulado previsto'
-        return ('Falta' if self.result<0 else 'Sobra')+f' da {self.selected}ª quinzena'
+        return f'Resultado completo da {self.selected}ª quinzena'
 
     @property
     def explanation(self):
         if self.cumulative:
             return 'Total acumulado: saldo realizado + receitas pendentes − contas pendentes até o fim do mês, incluindo pendências anteriores. Os saldos acumulados das quinzenas não devem ser somados.'
-        return f'{self.selected}ª quinzena separada: receitas cadastradas nesta quinzena − despesas cadastradas nesta quinzena, incluindo recebidos e pagos. Não carrega saldo anterior nem valores da outra quinzena.'
+        return f'{self.selected}ª quinzena separada: o destaque mostra apenas a receber − a pagar. O resultado completo considera todas as receitas e despesas, incluindo recebidos e pagos. Ambos usam somente esta quinzena, sem saldo bancário ou valores da outra quinzena.'
 
 
 def row_totals(rows):

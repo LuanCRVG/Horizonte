@@ -27,6 +27,7 @@ def export_csv(report,path):
             selection=[('Receitas cadastradas na seleção','income_total'),('Despesas cadastradas na seleção','expense_total'),('Ainda a receber na seleção','income_pending'),('Ainda a pagar na seleção','expense_pending')]
             if report.cumulative:selection.extend([('Receitas pendentes anteriores à seleção','carried_income'),('Contas pendentes anteriores à seleção','carried_expense'),('Total a receber até o fim, com anteriores','receivable_until_end'),('Total a pagar até o fim, com anteriores','payable_until_end')])
             for title,key in selection:total('Total da seleção','',title,report.totals[key])
+            total('Total da seleção','',report.pending_result_label,report.pending_result)
             total('Total da seleção','',report.result_label,report.result)
             writer.writerow(['Nota','','',report.explanation+' Cada lançamento aparece uma vez nas linhas de detalhe. Exportação não substitui backup.'])
             stream.flush();os.fsync(stream.fileno())
@@ -37,7 +38,8 @@ def section_calculation(s,*,cumulative=False):
     result=[('Receitas cadastradas na quinzena',t['income_total']),('Despesas cadastradas na quinzena',t['expense_total']),
         ('Já recebido na quinzena',t['income_paid']),('Já pago na quinzena',t['expense_paid']),
         ('Ainda a receber na quinzena',t['income_pending']),('Ainda a pagar na quinzena',t['expense_pending']),
-        ('Resultado exclusivo da quinzena',t['remaining'])]
+        ('Saldo das pendências da quinzena',t['income_pending']-t['expense_pending']),
+        ('Resultado completo da quinzena',t['remaining'])]
     if cumulative:result.extend([('Saldo realizado até o fim da quinzena',s.balance),('Receitas pendentes anteriores',s.carried_income),
         ('Contas pendentes anteriores',s.carried_expense),('Saldo acumulado até o fim da quinzena',s.projected)])
     return result
@@ -79,7 +81,9 @@ def export_pdf(report,path):
     scope=report.scope
     story=[text('HORIZONTE | Planejamento por quinzena',title),text(report.reference[5:7]+'/'+report.reference[:4]+' | '+scope+' | '+report.account_name,body)]
     interval='até '+display_date(end)+', com anteriores' if report.cumulative else f'na {report.selected}ª quinzena'
-    overview=[['Ainda a receber '+interval,'Ainda a pagar '+interval,report.result_label],[brl(report.receivable),brl(report.payable),brl(abs(report.result))]]
+    shown=report.result if report.cumulative else report.pending_result
+    shown_label=report.result_label if report.cumulative else report.pending_result_label
+    overview=[['Ainda a receber '+interval,'Ainda a pagar '+interval,shown_label],[brl(report.receivable),brl(report.payable),brl(abs(shown))]]
     summary=Table([[text(v) for v in row] for row in overview],colWidths=[width/3]*3);summary.setStyle(table_style)
     story.extend([summary,Spacer(1,8),text(report.explanation.replace('−','-'),body)])
     for index,s in enumerate(report.sections):
@@ -97,7 +101,10 @@ def export_pdf(report,path):
                 story.extend([text('Estas pendências estão fora do intervalo da quinzena e entram no cálculo acumulado.',body),detail(s.carried)])
         calculation=f"Receitas desta quinzena {brl(v['income_total'])} − despesas desta quinzena {brl(v['expense_total'])} = {brl(v['remaining'])}. Inclui os valores já recebidos e pagos. Não carrega valores da outra quinzena nem saldo anterior."
         # Fonte Vera não inclui todos os sinais matemáticos; usa hífen simples no arquivo.
-        story.append(KeepTogether([text('Cálculo da sobra ou falta exclusiva da quinzena',subheading),text(calculation.replace('−','-'),body),text(('Falta exclusiva da quinzena: ' if v['remaining']<0 else 'Sobra exclusiva da quinzena: ')+brl(abs(v['remaining'])),result_style)]))
+        pending=v['income_pending']-v['expense_pending']
+        pending_calculation=f"Ainda a receber {brl(v['income_pending'])} - ainda a pagar {brl(v['expense_pending'])} = {brl(pending)}. Considera somente valores ainda pendentes."
+        story.append(KeepTogether([text('Cálculo da sobra ou falta após as pendências',subheading),text(pending_calculation,body),text(('Falta nas pendências: ' if pending<0 else 'Sobra após as pendências: ')+brl(abs(pending)),result_style)]))
+        story.append(KeepTogether([text(f'Resultado completo da {s.number}ª quinzena',subheading),text(calculation.replace('−','-'),body),text('Resultado completo: '+brl(v['remaining']),result_style)]))
         if report.cumulative:
             calculation=f"Saldo realizado até {display_date(s.end)}: {brl(s.balance)} + receitas pendentes anteriores {brl(s.carried_income)} - contas pendentes anteriores {brl(s.carried_expense)} + a receber na quinzena {brl(v['income_pending'])} - a pagar na quinzena {brl(v['expense_pending'])}."
             story.append(KeepTogether([text('Cálculo do saldo acumulado',subheading),text(calculation,body),text(('Falta acumulada até ' if s.projected<0 else 'Saldo acumulado até ')+display_date(s.end)+': '+brl(abs(s.projected)),result_style)]))
